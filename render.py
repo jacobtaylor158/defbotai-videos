@@ -36,8 +36,8 @@ def build(fr):
     for k in range(3):
         a=A[s:s+n[k]];s+=n[k]
         if not len(a): continue
-        tn,tc,tq=T[k];M=a[:,:16].reshape(-1,4,4);h=a[:,None,16:19];w=a[:,None,19:20];c=tc[None];m=np.broadcast_to(tn[None],(len(a),)+tn.shape)
-        if k==0: p=c*(h-w)+m*w
+        tn,tc,tq=T[k];M=a[:,:16].reshape(-1,4,4);h=a[:,None,16:19]*1.;j=((np.arange(len(a))*7+k*3)%11*.0007)[:,None,None];h=np.maximum(h-j,h*.9);w=a[:,None,19:20];c=tc[None];m=np.broadcast_to(tn[None],(len(a),)+tn.shape)
+        if k==0: w=np.minimum(w,h.min(-1,keepdims=True));p=c*(h-w)+m*w
         else:
             u=np.where(c[...,1:2]>0,w,1.);p=c*h*np.concatenate([u,np.ones_like(u),u if k==1 else np.ones_like(u)],-1)
             if k==1:
@@ -56,9 +56,9 @@ for t in('OPTIX','CUDA'):
         pr.compute_device_type=t;pr.get_devices();ds=[d for d in pr.devices if d.type==t]
         if ds:
             for d in pr.devices:d.use=d.type==t
-            kind=t;cy.device='GPU';print('device',t,ds[0].name,flush=True);break
+            kind=t;cy.device='GPU';print('device',t,ds[0].name,cy.denoiser,flush=True);break
     except Exception as e:print(e)
-cy.samples=spp;cy.use_adaptive_sampling=True;cy.adaptive_threshold=.03;cy.use_denoising=True;cy.denoiser='OPTIX' if kind=='OPTIX' else 'OPENIMAGEDENOISE';cy.max_bounces=4;cy.diffuse_bounces=2;cy.glossy_bounces=2;cy.caustics_reflective=cy.caustics_refractive=False;cy.sample_clamp_indirect=4;cy.film_exposure=1
+cy.samples=spp;cy.use_adaptive_sampling=True;cy.adaptive_threshold=.03;cy.use_denoising=True;cy.denoising_use_gpu=True;cy.denoising_quality='BALANCED';cy.denoiser='OPTIX' if kind=='OPTIX' else 'OPENIMAGEDENOISE';cy.max_bounces=4;cy.diffuse_bounces=2;cy.glossy_bounces=2;cy.caustics_reflective=cy.caustics_refractive=False;cy.sample_clamp_indirect=4;cy.film_exposure=1
 r=sc.render;r.resolution_x,r.resolution_y,r.resolution_percentage=W,H,100;r.use_persistent_data=True;r.image_settings.file_format='OPEN_EXR';r.image_settings.color_depth='16';r.image_settings.color_mode='RGB';sc.view_settings.view_transform='Raw'
 cam=bpy.data.cameras.new('c');co=bpy.data.objects.new('c',cam);sc.collection.objects.link(co);sc.camera=co;cam.sensor_fit='VERTICAL';cam.sensor_height=24;cam.clip_end=600;cam.clip_start=.05;cam.dof.use_dof=True
 sl=bpy.data.lights.new('s','SUN');so=bpy.data.objects.new('s',sl);sc.collection.objects.link(so);sl.angle=radians(5)
@@ -81,7 +81,7 @@ env.inputs[6].default_value=(.34,.31,.32,1);env.inputs[7].default_value=(.55,.66
 ob=None;os.makedirs(out,exist_ok=True);im=None
 from PIL import Image
 def tone(c):
-    c=c*.80;c=np.where(c<.55,c,.55+.45*(1-np.exp(-(c-.55)/.45)));return (np.clip(c,0,1)**(1/2.2)*255+.5).astype(np.uint8)
+    c=c*.98;l=c.mean(-1,keepdims=True);c=np.maximum(l+(c-l)*1.10,0);c=np.where(c<.6,c,.6+.4*(1-np.exp(-(c-.6)/.4)));return (np.clip(c,0,1)**(1/2.2)*255+.5).astype(np.uint8)
 ff=None
 if a: ff=subprocess.Popen(f'ffmpeg -y -v error -f rawvideo -pix_fmt rgb24 -s {W}x{H} -framerate 30 -i - -c:v libx264 -crf 12 -preset fast -pix_fmt yuv420p {out}/part_{FR[0]:04d}.tmp.mp4'.split(),stdin=subprocess.PIPE)
 t00=time.time()
