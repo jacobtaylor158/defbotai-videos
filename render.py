@@ -66,10 +66,10 @@ from mathutils import Matrix,Vector
 # material
 mt=bpy.data.materials.new('m');mt.use_nodes=True;nt=mt.node_tree;nd=nt.nodes;lk=nt.links.new;nd.clear()
 O=nd.new('ShaderNodeOutputMaterial');B=nd.new('ShaderNodeBsdfPrincipled');ac=nd.new('ShaderNodeAttribute');ac.attribute_name='col';an=nd.new('ShaderNodeAttribute');an.attribute_name='nrm'
-B.inputs['Roughness'].default_value=.38;B.inputs['Specular IOR Level'].default_value=.45;B.inputs['Coat Weight'].default_value=.18;B.inputs['Coat Roughness'].default_value=.22
-lk(ac.outputs['Color'],B.inputs['Base Color']);lk(an.outputs['Vector'],B.inputs['Normal']);lk(ac.outputs['Color'],B.inputs['Emission Color']);lk(ac.outputs['Alpha'],B.inputs['Emission Strength'])
+B.inputs['Roughness'].default_value=.42;B.inputs['Specular IOR Level'].default_value=.45;B.inputs['Coat Weight'].default_value=.18;B.inputs['Coat Roughness'].default_value=.22
+hs=nd.new('ShaderNodeHueSaturation');hs.inputs['Saturation'].default_value=.25;lk(ac.outputs['Color'],hs.inputs['Color']);lpm=nd.new('ShaderNodeLightPath');mc=nd.new('ShaderNodeMix');mc.data_type='RGBA';lk(lpm.outputs['Is Diffuse Ray'],mc.inputs[0]);lk(ac.outputs['Color'],mc.inputs[6]);lk(hs.outputs[0],mc.inputs[7]);lk(mc.outputs[2],B.inputs['Base Color']);lk(an.outputs['Vector'],B.inputs['Normal']);lk(ac.outputs['Color'],B.inputs['Emission Color']);lk(ac.outputs['Alpha'],B.inputs['Emission Strength'])
 cd=nd.new('ShaderNodeCameraData');mr=nd.new('ShaderNodeMapRange');pw=nd.new('ShaderNodeMath');pw.operation='POWER';pw.inputs[1].default_value=2;fg=nd.new('ShaderNodeEmission');mx=nd.new('ShaderNodeMixShader')
-lk(cd.outputs['View Distance'],mr.inputs['Value']);lk(mr.outputs[0],pw.inputs[0]);lk(pw.outputs[0],mx.inputs[0]);lk(B.outputs[0],mx.inputs[1]);lk(fg.outputs[0],mx.inputs[2]);lk(mx.outputs[0],O.inputs[0])
+lk(cd.outputs['View Distance'],mr.inputs['Value']);lk(mr.outputs[0],pw.inputs[0]);lk(pw.outputs[0],mx.inputs[0]);lk(B.outputs[0],mx.inputs[1]);lk(fg.outputs[0],mx.inputs[2]);geo=nd.new('ShaderNodeNewGeometry');sx=nd.new('ShaderNodeSeparateXYZ');lk(geo.outputs['Position'],sx.inputs[0]);gt=nd.new('ShaderNodeMath');gt.operation='GREATER_THAN';gt.inputs[1].default_value=6.5;lk(sx.outputs['Y'],gt.inputs[0]);an2=nd.new('ShaderNodeMath');an2.operation='MULTIPLY';lk(gt.outputs[0],an2.inputs[0]);lk(lpm.outputs['Is Shadow Ray'],an2.inputs[1]);tb=nd.new('ShaderNodeBsdfTransparent');mz=nd.new('ShaderNodeMixShader');lk(an2.outputs[0],mz.inputs[0]);lk(mx.outputs[0],mz.inputs[1]);lk(tb.outputs[0],mz.inputs[2]);lk(mz.outputs[0],O.inputs[0])
 # world: gradient sky for the camera, soft sky/ground light for everything else
 wd=bpy.data.worlds.new('w');sc.world=wd;wd.use_nodes=True;wt=wd.node_tree;wn=wt.nodes;wn.clear();wl=wt.links.new
 def rgbmix(n):
@@ -81,7 +81,7 @@ env.inputs[6].default_value=(.34,.31,.32,1);env.inputs[7].default_value=(.55,.66
 ob=None;os.makedirs(out,exist_ok=True);im=None
 from PIL import Image
 def tone(c):
-    c=c*.98;l=c.mean(-1,keepdims=True);c=np.maximum(l+(c-l)*1.10,0);c=np.where(c<.6,c,.6+.4*(1-np.exp(-(c-.6)/.4)));return (np.clip(c,0,1)**(1/2.2)*255+.5).astype(np.uint8)
+    c=c*.98;l=c.mean(-1,keepdims=True);c=np.maximum(l+(c-l)*1.04,0);c=np.where(c<.6,c,.6+.4*(1-np.exp(-(c-.6)/.4)));return (np.clip(c,0,1)**(1/2.2)*255+.5).astype(np.uint8)
 ff=None
 if a: ff=subprocess.Popen(f'ffmpeg -y -v error -f rawvideo -pix_fmt rgb24 -s {W}x{H} -framerate 30 -i - -c:v libx264 -crf 12 -preset fast -pix_fmt yuv420p {out}/part_{FR[0]:04d}.tmp.mp4'.split(),stdin=subprocess.PIPE)
 t00=time.time()
@@ -93,7 +93,7 @@ for i in FR:
     if ob is None: ob=bpy.data.objects.new('o',me);sc.collection.objects.link(ob)
     else: old=ob.data;ob.data=me;bpy.data.meshes.remove(old)
     e,t=np.array(c['e'],float),np.array(c['t'],float);z=nz(e-t);up=np.array([np.sin(c['roll']),np.cos(c['roll']),0]);x=nz(np.cross(up,z));y=np.cross(z,x);co.matrix_world=Matrix(np.vstack([np.column_stack([x,y,z,e]),[0,0,0,1]]).tolist())
-    cam.angle=radians(c['fov']);cam.dof.focus_distance=float(np.linalg.norm(e-t))*.94;cam.dof.aperture_fstop=.35
+    cam.angle=radians(c['fov']);cam.dof.focus_distance=float(np.linalg.norm(e-t))*.94;cam.dof.aperture_fstop=1.6
     L=nz(np.array(c['sun'],float));so.matrix_world=Vector(L).to_track_quat('Z','Y').to_matrix().to_4x4();s=np.array(c['suc']);sl.energy=float(s.max()*pi*.95);sl.color=(s/s.max()).tolist()
     b2.inputs[1].default_value=c['amb']*1.05;A_,B_=c['sky'];skc.inputs[6].default_value=(*B_,1);skc.inputs[7].default_value=(*A_,1);g1.inputs[1].default_value,g1.inputs[2].default_value=c['hz'];b1.inputs[1].default_value=1.15
     fg.inputs[0].default_value=(*B_,1);mr.inputs[1].default_value,mr.inputs[2].default_value=c['fog']
