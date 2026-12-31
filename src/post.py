@@ -17,12 +17,21 @@ def pop(t,a,d=.2):
     if u>=1:return 1
     c=1.7;return 1+(c+1)*(u-1)**3+c*(u-1)**2
 def chunks(W,fix):
-    out=[];cur=[]
+    ph=[];cur=[]
     for i,(w,a,b) in enumerate(W):
-        x=fix.get(str(i),w).upper();cur.append((x,a,b));L=' '.join(c[0] for c in cur)
-        nxt=W[i+1][0] if i+1<len(W) else ''
-        if re.search(r'[.?!,:]"?$',x) or len(cur)>=5 or len(L)+len(nxt)>20:out.append(cur);cur=[]
-    if cur:out.append(cur)
+        x=fix.get(str(i),w).upper();cur.append((x,a,b))
+        if re.search(r'[.?!]"?$',x) or (x[-1] in ',:' and len(' '.join(c[0] for c in cur))>7):ph.append(cur);cur=[]
+    if cur:ph.append(cur)
+    out=[];ln=lambda c:len(' '.join(x[0] for x in c))
+    for c in ph:
+        k=-(-ln(c)//21)
+        while True:
+            # best balanced split into k groups
+            import itertools
+            best=min((max(ln(c[p:q]) for p,q in zip((0,)+s,s+(len(c),))),s) for s in itertools.combinations(range(1,len(c)),k-1))
+            if best[0]<=22 or k>=len(c):break
+            k+=1
+        s=best[1];out+=[c[p:q] for p,q in zip((0,)+s,s+(len(c),))]
     return [(c,c[0][1],(out[i+1][0][1] if i+1<len(out) else c[-1][2]+.35)) for i,c in enumerate(out)]
 class Ov:
     def __init__(s,n):
